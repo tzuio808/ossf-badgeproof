@@ -3,7 +3,14 @@ from pathlib import Path
 
 import pytest
 
-from badgeproof.cli import InputError, load_proposals, make_proposal_url, report, render_sarif, validate
+from badgeproof.cli import (
+    InputError,
+    load_proposals,
+    make_proposal_url,
+    render_sarif,
+    report,
+    validate,
+)
 
 
 def test_valid_baseline_proposal_has_no_errors():

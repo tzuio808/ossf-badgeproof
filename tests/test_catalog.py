@@ -13,6 +13,6 @@ def test_levels_are_cumulative():
 
 
 def test_original_ids_are_stable():
-    for key, rule in all_rules().items():
+    for _key, rule in all_rules().items():
         assert rule["original_id"].startswith("OSPS-")
         assert rule["level"] in {"baseline-1", "baseline-2", "baseline-3"}
