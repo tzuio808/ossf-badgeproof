@@ -39,7 +39,8 @@ def _reject_json_constant(value: str) -> None:
 def load_proposals(path: Path) -> dict[str, object]:
     """Read a bounded UTF-8 JSON object and reject duplicate keys."""
     try:
-        raw = path.read_bytes()
+        with path.open("rb") as stream:
+            raw = stream.read(MAX_INPUT_BYTES + 1)
     except OSError as exc:
         raise InputError(f"cannot read {path}: {exc}") from exc
     if len(raw) > MAX_INPUT_BYTES:
@@ -54,6 +55,8 @@ def load_proposals(path: Path) -> dict[str, object]:
         raise InputError("proposal file is not valid UTF-8") from exc
     except json.JSONDecodeError as exc:
         raise InputError(f"invalid JSON at line {exc.lineno}, column {exc.colno}") from exc
+    except RecursionError as exc:
+        raise InputError("JSON nesting exceeds the parser safety limit") from exc
     if not isinstance(data, dict):
         raise InputError("proposal document must be a JSON object")
     return data
@@ -87,34 +90,41 @@ def _evidence_findings(url: str, field: str, repo_url: str | None) -> list[dict[
         else:
             add("EVIDENCE_EXTERNAL_UNVERIFIED", "info", "External evidence was not fetched; its contents remain unverified.")
         return findings
-    raw_parts = parsed.path.lstrip("/").split("/")
+
     try:
-        parts = [unquote(part, errors="strict") for part in raw_parts]
+        parts = [unquote(part, errors="strict") for part in parsed.path.lstrip("/").split("/")]
     except UnicodeDecodeError:
         add("EVIDENCE_URL_INVALID", "error", "Evidence URL contains invalid percent-encoded UTF-8.")
         return findings
     if len(parts) < 5 or parts[2] != "blob":
         add("EVIDENCE_NOT_FILE_LINK", "warning", "GitHub evidence should link to a file via /blob/<ref>/<path>.")
         return findings
+
     path_parts = parts[4:]
     if not path_parts or any(
-        p in {"", ".", ".."} or "/" in p or "\\" in p or "\x00" in p or ":" in p
-        for p in path_parts
+        part in {"", ".", ".."} or "/" in part or "\\" in part or "\x00" in part or ":" in part
+        for part in path_parts
     ):
         add("EVIDENCE_PATH_UNSAFE", "error", "Evidence path contains traversal or platform-specific components.")
         return findings
     if not SHA_RE.fullmatch(parts[3]):
         add("EVIDENCE_MUTABLE_REF", "warning", "Evidence uses a moving branch or tag instead of a commit SHA.")
+
     if repo_url:
         try:
-            repo = urlsplit(repo_url)
-            same = (repo.hostname or "").lower() == (parsed.hostname or "").lower()
-            repo_parts = repo.path.strip("/").removesuffix(".git").split("/")
-            same = same and len(repo_parts) >= 2 and [x.lower() for x in repo_parts[:2]] == [x.lower() for x in parts[:2]]
-            if not same:
+            repository = urlsplit(repo_url)
+            same_host = (repository.hostname or "").lower() == (parsed.hostname or "").lower()
+            repository_parts = repository.path.strip("/").removesuffix(".git").split("/")
+            same_repo = (
+                same_host
+                and len(repository_parts) >= 2
+                and [part.lower() for part in repository_parts[:2]] == [part.lower() for part in parts[:2]]
+            )
+            if not same_repo:
                 add("EVIDENCE_REPO_NOT_LOCAL", "info", "Evidence points to a different repository and was not checked locally.")
         except ValueError:
             add("REPOSITORY_URL_INVALID", "warning", "The supplied repository URL could not be parsed.")
+
     if parsed.fragment and not re.fullmatch(r"L\d+(?:-L\d+)?", parsed.fragment):
         add("EVIDENCE_ANCHOR_UNKNOWN", "warning", "The GitHub line anchor format is not recognized.")
     return findings
@@ -132,7 +142,7 @@ def validate(
     complete = all_rules()
     findings: list[dict[str, str]] = []
     statuses: dict[str, str] = {}
-    justifications: dict[str, str] = []
+    justifications: dict[str, str] = {}
 
     def add(code: str, severity: str, field: str, message: str) -> None:
         findings.append({"code": code, "severity": severity, "field": field, "message": message})
@@ -180,15 +190,18 @@ def validate(
             if explanation:
                 add("UNKNOWN_STATUS_IGNORED", "info", field, "The service ignores '?' proposals and their justifications.")
             continue
+
         urls = _urls(explanation)
         if status == "met" and not urls:
             add("EVIDENCE_URL_RECOMMENDED", "warning", field, "Add a link to project-specific evidence for review.")
-        for url in urls[:MAX_EVIDENCE_URLS]:
-            findings.extend(_evidence_findings(url, field, repo_url))
+        for evidence_url in urls[:MAX_EVIDENCE_URLS]:
+            findings.extend(_evidence_findings(evidence_url, field, repo_url))
         if len(urls) > MAX_EVIDENCE_URLS:
             add("EVIDENCE_URL_LIMIT_EXCEEDED", "error", field, "At most 64 evidence URLs are checked per proposal.")
+
     for field in justifications.keys() - statuses.keys():
         add("ORPHAN_JUSTIFICATION", "warning", field, "Justification has no matching status field.")
+
     if strict:
         for finding in findings:
             if finding["severity"] == "warning":
@@ -214,16 +227,29 @@ def render_sarif(document: dict[str, object]) -> str:
     for finding in document["findings"]:
         code = finding["code"]
         rules.setdefault(code, {"id": code, "shortDescription": {"text": code.replace("_", " ").title()}})
-        results.append({
-            "ruleId": code,
-            "level": {"error": "error", "warning": "warning", "info": "note"}[finding["severity"]],
-            "message": {"text": finding["message"]},
-            "properties": {"criterion": finding.get("field", "")},
-        })
+        results.append(
+            {
+                "ruleId": code,
+                "level": {"error": "error", "warning": "warning", "info": "note"}[finding["severity"]],
+                "message": {"text": finding["message"]},
+                "properties": {"criterion": finding.get("field", "")},
+            }
+        )
     payload = {
         "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
         "version": "2.1.0",
-        "runs": [{"tool": {"driver": {"name": "BadgeProof", "version": __version__, "rules": list(rules.values())}}, "results": results}],
+        "runs": [
+            {
+                "tool": {
+                    "driver": {
+                        "name": "BadgeProof",
+                        "version": __version__,
+                        "rules": list(rules.values()),
+                    }
+                },
+                "results": results,
+            }
+        ],
     }
     return json.dumps(payload, indent=2, ensure_ascii=False) + "\n"
 
@@ -242,6 +268,7 @@ def make_proposal_url(data: dict[str, object], repo_url: str, section: str) -> s
         or any(part in {"", ".", ".."} for part in repo_parts)
     ):
         raise ValueError("repo URL must be a plain public HTTPS GitHub repository URL")
+
     safe_repo_url = f"https://github.com/{repo_parts[0]}/{repo_parts[1]}"
     params: list[tuple[str, str]] = [("as", "edit"), ("section", section), ("url", safe_repo_url)]
     rules = rules_for_level(section)
@@ -254,7 +281,9 @@ def make_proposal_url(data: dict[str, object], repo_url: str, section: str) -> s
                 params.append((key, status))
         elif key.endswith("_justification") and key[:-14] in rules:
             status = data.get(key[:-14] + "_status")
-            if status is None or (isinstance(status, str) and status.strip().lower() in {"met", "unmet", "n/a"}):
+            if status is None or (
+                isinstance(status, str) and status.strip().lower() in {"met", "unmet", "n/a"}
+            ):
                 params.append((key, value))
     return "https://www.bestpractices.dev/en/projects?" + urlencode(params)
 
@@ -305,11 +334,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{rule['original_id']} — {rule['level']}")
         print(f"Source: {CATALOG_SOURCE}")
         return 0
+
     try:
         data = load_proposals(args.file)
     except InputError as exc:
         print(f"badgeproof: {exc}", file=sys.stderr)
         return 2
+
     if args.command == "proposal-url":
         try:
             print(make_proposal_url(data, args.repo_url, args.section))
@@ -317,6 +348,7 @@ def main(argv: list[str] | None = None) -> int:
         except ValueError as exc:
             print(f"badgeproof: {exc}", file=sys.stderr)
             return 2
+
     findings = validate(data, section=args.section, repo_url=args.repo_url, strict=args.strict)
     document = report(findings, args.section, args.file)
     if args.format == "json":
@@ -332,6 +364,7 @@ def main(argv: list[str] | None = None) -> int:
         for item in findings:
             output += f"{item['severity'].upper():7} {item['code']} [{item['field']}]: {item['message']}\n"
         output += "\nA clean report validates proposal structure, not the truth of a compliance claim.\n"
+
     if args.output:
         try:
             args.output.write_text(output, encoding="utf-8")
@@ -340,4 +373,4 @@ def main(argv: list[str] | None = None) -> int:
             return 2
     else:
         sys.stdout.write(output)
-    return 1 if any(x["severity"] == "error" for x in findings) else 0
+    return 1 if any(item["severity"] == "error" for item in findings) else 0
