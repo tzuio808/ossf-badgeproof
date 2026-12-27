@@ -4,15 +4,27 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ossf-badgeproof"
-version = "0.1.0"
-description = "Evidence-aware linter for OpenSSF Best Practices proposal files"
+version = "0.2.0"
+description = "Evidence-first linter and GitHub Action for OpenSSF Best Practices proposal files"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE", "LICENSES/*.txt"]
 authors = [{ name = "BadgeProof contributors" }]
 dependencies = []
-keywords = ["openssf", "best-practices", "osps-baseline", "security", "evidence"]
+keywords = ["openssf", "best-practices", "osps-baseline", "security", "evidence", "github-actions"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Security",
+]
 
 [project.optional-dependencies]
 test = ["pytest>=8.0", "ruff>=0.10"]
@@ -22,8 +34,10 @@ badgeproof = "badgeproof.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/tzuio808/ossf-badgeproof"
+Documentation = "https://github.com/tzuio808/ossf-badgeproof/tree/main/docs"
 Repository = "https://github.com/tzuio808/ossf-badgeproof"
 Issues = "https://github.com/tzuio808/ossf-badgeproof/issues"
+Changelog = "https://github.com/tzuio808/ossf-badgeproof/blob/main/CHANGELOG.md"
 
 [tool.setuptools]
 package-dir = {"" = "src"}

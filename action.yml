@@ -1,0 +1,103 @@
+name: BadgeProof
+description: Validate OpenSSF Best Practices proposal files with BadgeProof.
+author: BadgeProof contributors
+branding:
+  icon: shield
+  color: blue
+
+inputs:
+  file:
+    description: Path to the .bestpractices.json proposal file.
+    required: false
+    default: .bestpractices.json
+  section:
+    description: OSPS Baseline section to validate.
+    required: false
+    default: baseline-1
+  strict:
+    description: Treat warnings as errors.
+    required: false
+    default: "false"
+  repo-url:
+    description: Canonical GitHub repository URL for local evidence-link checks.
+    required: false
+    default: ""
+  format:
+    description: Report format (text, json, or sarif).
+    required: false
+    default: text
+  output:
+    description: Optional report output path. The parent directory must exist.
+    required: false
+    default: ""
+  python-version:
+    description: Python version used to run BadgeProof.
+    required: false
+    default: "3.12"
+
+outputs:
+  report-path:
+    description: Report path when the output input is provided.
+    value: ${{ steps.validate.outputs.report-path }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install BadgeProof from this action revision
+      shell: bash
+      env:
+        BADGEPROOF_ACTION_PATH: ${{ github.action_path }}
+      run: |
+        set -euo pipefail
+        python -m pip install --disable-pip-version-check --no-deps "$BADGEPROOF_ACTION_PATH"
+
+    - name: Validate proposal
+      id: validate
+      shell: bash
+      env:
+        INPUT_FILE: ${{ inputs.file }}
+        INPUT_SECTION: ${{ inputs.section }}
+        INPUT_STRICT: ${{ inputs.strict }}
+        INPUT_REPO_URL: ${{ inputs.repo-url }}
+        INPUT_FORMAT: ${{ inputs.format }}
+        INPUT_OUTPUT: ${{ inputs.output }}
+      run: |
+        set -euo pipefail
+
+        args=(check --section "$INPUT_SECTION" --format "$INPUT_FORMAT")
+
+        case "${INPUT_STRICT,,}" in
+          true|1|yes)
+            args+=(--strict)
+            ;;
+          false|0|no|"")
+            ;;
+          *)
+            echo "::error::strict must be true or false"
+            exit 2
+            ;;
+        esac
+
+        if [[ -n "$INPUT_REPO_URL" ]]; then
+          args+=(--repo-url "$INPUT_REPO_URL")
+        fi
+
+        if [[ -n "$INPUT_OUTPUT" ]]; then
+          if [[ "$INPUT_OUTPUT" == *$'\n'* || "$INPUT_OUTPUT" == *$'\r'* ]]; then
+            echo "::error::output must be a single-line path"
+            exit 2
+          fi
+          args+=(--output "$INPUT_OUTPUT")
+        fi
+
+        args+=(-- "$INPUT_FILE")
+        badgeproof "${args[@]}"
+
+        if [[ -n "$INPUT_OUTPUT" ]]; then
+          printf 'report-path=%s\n' "$INPUT_OUTPUT" >> "$GITHUB_OUTPUT"
+        fi

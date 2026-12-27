@@ -1,0 +1,24 @@
+name: OpenSSF proposal validation
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  badgeproof:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Use the published tag after the v0.2.0 release is available.
+      - name: Validate OpenSSF proposal
+        uses: tzuio808/ossf-badgeproof@v0.2.0
+        with:
+          file: .bestpractices.json
+          section: baseline-1
+          strict: true
