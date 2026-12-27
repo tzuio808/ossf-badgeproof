@@ -31,8 +31,16 @@ jobs:
         run: ruff check .
       - name: Test
         run: pytest -q
-      - name: Build wheel
-        run: python -m pip wheel --no-deps --wheel-dir dist .
+      - name: Build and verify distributions
+        run: |
+          python -m pip install --disable-pip-version-check build twine
+          python -m build --sdist --wheel --outdir dist
+          python -m twine check dist/*
+      - name: Verify installed wheel
+        run: |
+          python -m pip install --no-deps --force-reinstall dist/*.whl
+          badgeproof --version
+          badgeproof catalog --section baseline-1
       - name: Smoke-test composite action
         uses: ./
         with:
