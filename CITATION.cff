@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "If you use BadgeProof, please cite this software."
+title: "BadgeProof"
+type: software
+authors:
+  - family-names: "BadgeProof"
+    given-names: "contributors"
+version: 0.1.0
+date-released: 2026-12-27
+repository-code: "https://github.com/tzuio808/ossf-badgeproof"
+license: MIT

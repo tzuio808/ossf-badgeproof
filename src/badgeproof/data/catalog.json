@@ -1,0 +1,30 @@
+{
+  "name": "OpenSSF OSPS Baseline",
+  "version": "2026.08.28",
+  "source": "https://baseline.openssf.org/versions/2026-08-28.html",
+  "levels": {
+    "baseline-1": [
+      "osps_ac_01_01", "osps_ac_02_01", "osps_ac_03_01", "osps_ac_03_02",
+      "osps_br_01_01", "osps_br_01_03", "osps_br_03_01", "osps_br_03_02",
+      "osps_br_07_01", "osps_do_01_01", "osps_do_02_01", "osps_gv_02_01",
+      "osps_gv_03_01", "osps_le_02_01", "osps_le_02_02", "osps_le_03_01",
+      "osps_le_03_02", "osps_qa_01_01", "osps_qa_01_02", "osps_qa_02_01",
+      "osps_qa_04_01", "osps_qa_05_01", "osps_qa_05_02", "osps_vm_02_01"
+    ],
+    "baseline-2": [
+      "osps_ac_04_01", "osps_br_02_01", "osps_br_04_01", "osps_br_05_01",
+      "osps_br_06_01", "osps_do_06_01", "osps_do_07_01", "osps_gv_01_01",
+      "osps_gv_01_02", "osps_gv_03_02", "osps_le_01_01", "osps_qa_03_01",
+      "osps_qa_06_01", "osps_sa_01_01", "osps_sa_02_01", "osps_sa_03_01",
+      "osps_vm_01_01", "osps_vm_03_01", "osps_vm_04_01"
+    ],
+    "baseline-3": [
+      "osps_ac_04_02", "osps_br_01_04", "osps_br_02_02", "osps_br_07_02",
+      "osps_do_03_01", "osps_do_03_02", "osps_do_04_01", "osps_do_05_01",
+      "osps_gv_04_01", "osps_qa_02_02", "osps_qa_04_02", "osps_qa_06_02",
+      "osps_qa_06_03", "osps_qa_07_01", "osps_sa_03_02", "osps_vm_04_02",
+      "osps_vm_05_01", "osps_vm_05_02", "osps_vm_05_03", "osps_vm_06_01",
+      "osps_vm_06_02"
+    ]
+  }
+}
